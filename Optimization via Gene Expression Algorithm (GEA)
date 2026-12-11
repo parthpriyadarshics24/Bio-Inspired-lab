@@ -1,0 +1,72 @@
+
+import random
+import numpy as np
+import warnings
+
+x = np.array([1, 2, 3, 4, 5])
+y = np.array([4, 9, 16, 25, 36])
+
+population_size = 100
+generations = 200
+mutation_rate = 0.2
+crossover_rate = 0.7
+
+operators = ['+', '-', '*']
+terminals = ['x', '1', '2', '3']
+
+def generate_gene(depth=0, max_depth=3):
+    if depth >= max_depth or random.random() < 0.4:
+        return random.choice(terminals)
+    return "(" + generate_gene(depth + 1, max_depth) + random.choice(operators) + generate_gene(depth + 1, max_depth) + ")"
+
+def expression(gene, x_value):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        try:
+            return eval(gene.replace('x', f"({x_value})"))
+        except Exception:
+            return 999999
+
+def fitness(gene):
+    error = 0
+    for i in range(len(x)):
+        try:
+            predicted = expression(gene, x[i])
+            if abs(predicted) > 1e6:
+                return float('inf')
+            error += (y[i] - predicted) ** 2
+        except Exception:
+            return float('inf')
+    return error
+
+population = [generate_gene() for _ in range(population_size)]
+
+for generation in range(generations):
+    population.sort(key=fitness)
+    new_population = population[:10]
+
+    while len(new_population) < population_size:
+        parent1 = random.choice(population[:20])
+        parent2 = random.choice(population[:20])
+        child = parent1
+
+        if random.random() < crossover_rate:
+            p1_parts = parent1.replace('(', ' ( ').replace(')', ' ) ').split()
+            p2_parts = parent2.replace('(', ' ( ').replace(')', ' ) ').split()
+
+            if len(p1_parts) > 1 and len(p2_parts) > 1:
+                split1 = random.randint(1, len(p1_parts) - 1)
+                split2 = random.randint(1, len(p2_parts) - 1)
+                child = "".join(p1_parts[:split1] + p2_parts[split2:])
+
+        if random.random() < mutation_rate:
+            child = generate_gene()
+
+        new_population.append(child)
+
+    population = new_population
+
+best = min(population, key=fitness)
+
+print("Best Equation:", best)
+print("Fitness Error:", fitness(best))
